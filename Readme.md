@@ -8,9 +8,11 @@ Drupal 8 and 9 are EOL and are not built from this branch.
 
 | Branch / tag | Ubuntu | PHP | Drupal |
 |---|---|---|---|
-| `24.04` | 24.04 LTS | 8.3 | 10.6.20 |
-| `26.04` | 26.04 LTS | 8.5 | 11.4.6 |
-| `22.04` | legacy branch, unmaintained | | |
+| `24.04` | 24.04 LTS | 8.3 | 10.6.24 |
+| `26.04` | 26.04 LTS | 8.5 | 11.5.1 |
+| `22.04` | retired | | |
+
+`22.04` is retired and is no longer built.
 
 ## Run
 
@@ -64,10 +66,10 @@ There is no configuration workaround that closes both bugs. Updating the package
 
 ## What this branch changed
 
-- Pinned Drupal 10.6.20, which includes the 10.6.19 security fixes (SA-CORE-2026-014 and the October 2026 core advisories), instead of whatever Packagist returns at build time
-- Update `symfony/mime` to 6.4.49 after install. Drupal 10.6.20's lock still has 6.4.46, which is affected by CVE-2026-45070, and `drupal/core-recommended` allows `~v6.4.40`. The build fails if `composer audit` still reports an advisory
+- Pinned Drupal 10.6.24, the final Drupal 10 security release (SA-CORE-2026-020), instead of whatever Packagist returns at build time
+- Require `twig/twig` ^3.32.1 and `guzzlehttp/guzzle` ^7.19.1 after install. Drupal 10.6.24 already locks `symfony/mime` 6.4.53 (CVE-2026-45070). Its lock still has Twig 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288) and Guzzle 7.19.0 (GHSA-jxpx-53gf-mvvw). The build fails if `composer audit` still reports an advisory
 - Fail the image build if the Ubuntu PHP packages are older than the php2shell fix
-- Set `zend.assertions = -1` in the PHP drop-in, which Drupal 10.6.20 recommends for production and which cannot be set from `.htaccess`
+- Set `zend.assertions = -1` in the PHP drop-in, which Drupal 10.6.24 recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request
 - Send Apache and PHP error logs to stderr, and the access log to stdout, so `docker logs` shows them
 - Official Composer image instead of `curl | php`

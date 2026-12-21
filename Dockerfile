@@ -2,7 +2,7 @@ ARG UBUNTU_VERSION=24.04
 FROM ubuntu:${UBUNTU_VERSION}
 
 LABEL org.opencontainers.image.title="Drupal Composer Apache" \
-      org.opencontainers.image.description="Ubuntu 24.04, PHP 8.3, Drupal 10 recommended-project" \
+      org.opencontainers.image.description="Ubuntu 24.04, PHP 8.3, Drupal 10.6.24 recommended-project" \
       org.opencontainers.image.source="https://github.com/Kiendeleo/docker-apache-php-composer-drupal8" \
       org.opencontainers.image.authors="Kiendeleo <kiendeleo.com>"
 
@@ -10,7 +10,7 @@ ARG PHP_VERSION=8.3
 # php2shell (CVE-2026-109618, CVE-2026-109619) is fixed in USN-8948-1.
 # Ubuntu keeps the upstream number at 8.3.6 and puts the fix in the package revision.
 ARG PHP_MIN_PACKAGE=8.3.6-0ubuntu0.24.04.13
-ARG DRUPAL_VERSION=10.6.20
+ARG DRUPAL_VERSION=10.6.24
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PHP_VERSION=${PHP_VERSION} \
@@ -70,14 +70,17 @@ RUN printf '%s\n' \
 
 COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 
-# CVE-2026-45070 is fixed in symfony/mime 6.4.49.
-# Drupal 10.6.20 allows ~v6.4.40, so take the newest release in that range.
-# composer update re-scaffolds .htaccess; the next step strips zend.assertions.
+# Drupal 10.6.24 already locks symfony/mime 6.4.53 (CVE-2026-45070).
+# The recommended-project lock still has twig/twig 3.31.1 and guzzlehttp/guzzle 7.19.0.
+# Both sit inside drupal/core's constraints (^3.28.0 and ^7.5) and below the fixes:
+# twig 3.32.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288)
+# and guzzle 7.19.1 (GHSA-jxpx-53gf-mvvw).
+# composer require re-scaffolds .htaccess; the next step strips zend.assertions.
 RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
- && su -s /bin/bash www-data -c "composer update symfony/mime --with-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "composer require twig/twig:^3.32.1 guzzlehttp/guzzle:^7.19.1 --working-dir=/var/www/site/public --update-with-dependencies --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
  && mkdir -p /var/www/site/public/web/sites/default/files \
  && chown -R root:www-data /var/www/site/public \
