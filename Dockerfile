@@ -75,13 +75,22 @@ COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 # Both sit inside drupal/core's constraints (^3.28.0 and ^7.5) and below the fixes:
 # twig 3.32.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288)
 # and guzzle 7.19.1 (GHSA-jxpx-53gf-mvvw).
+# CVE-2026-15917 (PKSA-jny8-frgs-hf8q, SA-CORE-2026-011) affects Drupal 11.2+.
+# Packagist records >=11.4.0,<11.4.4|<11.3.14, so the unbound <11.3.14 range
+# also matches 10.6.24. There is no newer Drupal 10 release. Ignore that one
+# advisory and keep composer audit enabled for everything else.
+# Nested composer.lock files under vendor/ and core test fixtures are not the
+# installed project. The project lock at /var/www/site/public/composer.lock stays.
 # composer require re-scaffolds .htaccess; the next step strips zend.assertions.
 RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require twig/twig:^3.32.1 guzzlehttp/guzzle:^7.19.1 --working-dir=/var/www/site/public --update-with-dependencies --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json audit.ignore '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
+ && find /var/www/site/public/vendor -name 'composer.lock' -delete \
+ && find /var/www/site/public/web/core -path '*/tests/*' -name 'composer.lock' -delete \
  && mkdir -p /var/www/site/public/web/sites/default/files \
  && chown -R root:www-data /var/www/site/public \
  && find /var/www/site/public -type d -exec chmod 0750 {} \; \

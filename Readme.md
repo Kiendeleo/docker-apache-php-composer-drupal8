@@ -14,6 +14,8 @@ Drupal 8 and 9 are EOL and are not built from this branch.
 
 `22.04` is retired and is no longer built.
 
+`24.04` is built for both `linux/amd64` and `linux/arm64`. `docker pull kiendeleo/drupalcomposer:24.04` selects the image that matches the host.
+
 ## Run
 
 ```bash
@@ -66,8 +68,10 @@ There is no configuration workaround that closes both bugs. Updating the package
 
 ## What this branch changed
 
+- Publish `kiendeleo/drupalcomposer:24.04` for both `linux/amd64` and `linux/arm64`. Pull requests build both architectures and do not push.
 - Pinned Drupal 10.6.24, the final Drupal 10 security release (SA-CORE-2026-020), instead of whatever Packagist returns at build time
-- Require `twig/twig` ^3.32.1 and `guzzlehttp/guzzle` ^7.19.1 after install. Drupal 10.6.24 already locks `symfony/mime` 6.4.53 (CVE-2026-45070). Its lock still has Twig 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288) and Guzzle 7.19.0 (GHSA-jxpx-53gf-mvvw). The build fails if `composer audit` still reports an advisory
+- Require `twig/twig` ^3.32.1 and `guzzlehttp/guzzle` ^7.19.1 after install. Drupal 10.6.24 already locks `symfony/mime` 6.4.53 (CVE-2026-45070). Its lock still has Twig 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288) and Guzzle 7.19.0 (GHSA-jxpx-53gf-mvvw). The build fails if `composer audit` still reports an advisory. `PKSA-jny8-frgs-hf8q` / `CVE-2026-15917` is ignored: [SA-CORE-2026-011](https://www.drupal.org/sa-core-2026-011) affects Drupal 11.2 and newer, and 10.6.24 is the final Drupal 10 release. Packagist's `<11.3.14` range still matches 10.6.24
+- Remove `composer.lock` files under `vendor/` and Drupal core test fixtures after audit. The project lock at `/var/www/site/public/composer.lock` stays, so scanners do not treat unused fixtures as installed applications
 - Fail the image build if the Ubuntu PHP packages are older than the php2shell fix
 - Set `zend.assertions = -1` in the PHP drop-in, which Drupal 10.6.24 recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request
