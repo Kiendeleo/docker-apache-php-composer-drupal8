@@ -14,6 +14,8 @@ Drupal 8 and 9 are EOL and are not built from this branch.
 
 `22.04` is retired and is no longer built.
 
+`24.04` is built for both `linux/amd64` and `linux/arm64`. `docker pull kiendeleo/drupalcomposer:24.04` selects the image that matches the host.
+
 ## Run
 
 ```bash
@@ -66,6 +68,7 @@ There is no configuration workaround that closes both bugs. Updating the package
 
 ## What this branch changed
 
+- Publish `kiendeleo/drupalcomposer:24.04` for both `linux/amd64` and `linux/arm64`. Pull requests build both architectures and do not push.
 - Pinned Drupal 10.6.24, the final Drupal 10 security release (SA-CORE-2026-020), instead of whatever Packagist returns at build time
 - Require `twig/twig` ^3.32.1 and `guzzlehttp/guzzle` ^7.19.1 after install. Drupal 10.6.24 already locks `symfony/mime` 6.4.53 (CVE-2026-45070). Its lock still has Twig 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288) and Guzzle 7.19.0 (GHSA-jxpx-53gf-mvvw). The build fails if `composer audit` still reports an advisory
 - Fail the image build if the Ubuntu PHP packages are older than the php2shell fix
