@@ -29,4 +29,12 @@ jobs:
 
       - name: Build and push image
         if: github.event_name != 'pull_request'
-        run: docker build --platform linux/amd64 -t kiendeleo/drupalcomposer:26.04 . && docker push kiendeleo/drupalcomposer:26.04
+        run: |
+          docker build --platform linux/amd64 \
+            -t kiendeleo/drupalcomposer:26.04 \
+            -t kiendeleo/drupalcomposer:master \
+            -t kiendeleo/drupalcomposer:latest \
+            .
+          docker push kiendeleo/drupalcomposer:26.04
+          docker push kiendeleo/drupalcomposer:master
+          docker push kiendeleo/drupalcomposer:latest
