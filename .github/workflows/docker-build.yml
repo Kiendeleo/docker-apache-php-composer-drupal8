@@ -5,11 +5,28 @@ on:
     branches: ["26.04"]
   pull_request:
     branches: ["26.04"]
+  workflow_dispatch:
+  schedule:
+    # Mondays at 08:00 UTC. Rebuilds pick up ubuntu:26.04, composer:2, apt, and drush.
+    - cron: "0 8 * * 1"
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build Docker image
-        run: docker build -t kiendeleo/drupalcomposer:26.04 .
+
+      - name: Log in to Docker Hub
+        if: github.event_name != 'pull_request'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: Build image
+        if: github.event_name == 'pull_request'
+        run: docker build --platform linux/amd64 -t kiendeleo/drupalcomposer:26.04 .
+
+      - name: Build and push image
+        if: github.event_name != 'pull_request'
+        run: docker build --platform linux/amd64 -t kiendeleo/drupalcomposer:26.04 . && docker push kiendeleo/drupalcomposer:26.04

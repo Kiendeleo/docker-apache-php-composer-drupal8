@@ -1,6 +1,6 @@
 # Drupal Composer (Ubuntu 26.04 / Drupal 11)
 
-Ubuntu 26.04 LTS image with Apache, PHP 8.5, Composer 2, and a pinned Drupal 11 recommended-project install.
+Ubuntu 26.04 LTS image with Apache, PHP 8.5, Composer 2, and a pinned Drupal 11.5.1 recommended-project install.
 
 Drupal 8 and 9 are EOL and are not built from this branch.
 
@@ -8,9 +8,13 @@ Drupal 8 and 9 are EOL and are not built from this branch.
 
 | Branch / tag | Ubuntu | PHP | Drupal |
 |---|---|---|---|
-| `26.04` | 26.04 LTS | 8.5 | 11.4.11 |
-| `24.04` | 24.04 LTS | 8.3 | 10.6.16 |
-| `22.04` | legacy branch, unmaintained | | |
+| `26.04` | 26.04 LTS | 8.5 | 11.5.1 |
+| `24.04` | 24.04 LTS | 8.3 | 10.6.24 |
+| `22.04` | retired | | |
+
+`22.04` is retired and is no longer built.
+
+`kiendeleo/drupalcomposer:26.04` is published to Docker Hub on pushes to this branch, on a Monday 08:00 UTC schedule, and from a manual workflow run. Pull requests build `linux/amd64` and do not push.
 
 ## Run
 
@@ -64,8 +68,8 @@ There is no configuration workaround that closes both bugs. Updating the package
 
 ## What this branch changed
 
-- Pinned Drupal 11.4.11, which includes the 11.4.10 security fixes (SA-CORE-2026-014 and the October 2026 core advisories), instead of whatever Packagist returns at build time
-- Update `symfony/mime` to 7.4.22 after install. Drupal 11.4.11's lock still has 7.4.19, which is affected by CVE-2026-45070, and `drupal/core-recommended` allows `~v7.4.13`. The build fails if `composer audit` still reports an advisory
+- Pinned Drupal 11.5.1, which includes the 11.5.0 release and the December 2026 core security fixes, instead of whatever Packagist returns at build time
+- Update `guzzlehttp/guzzle`, `twig/twig`, and `twig/html-extra` after install. Drupal 11.5.1's lock already pins patched `symfony/mime` 7.4.27, and the same update keeps a later 7.4 patch when `drupal/core-recommended` allows it (`~v7.4.27`). The lock still has `guzzlehttp/guzzle` 8.8.0 (GHSA-jxpx-53gf-mvvw) and `twig/twig` 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, and CVE-2026-156288). Core allows `^8.0.1` and `^3.31.1`. The build fails if `composer audit` still reports an advisory
 - Fail the image build if the Ubuntu PHP packages are older than the php2shell fix
 - Set `zend.assertions = -1` in the PHP drop-in, which current Drupal recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request
