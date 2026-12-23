@@ -78,12 +78,17 @@ COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 # so these updates stay inside that range. The mime update keeps a later 7.4
 # patch when core-recommended's ~v7.4.27 floor allows it.
 # composer update re-scaffolds .htaccess; the next step strips zend.assertions.
+# Nested composer.lock files under vendor/ and core test fixtures are not
+# installed packages. Remove them so image scanners see only the project lock
+# at /var/www/site/public/composer.lock.
 RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer update guzzlehttp/guzzle twig/twig twig/html-extra symfony/mime --with-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
+ && find /var/www/site/public/vendor -name 'composer.lock' -delete \
+ && find /var/www/site/public/web/core -path '*/tests/*' -name 'composer.lock' -delete \
  && mkdir -p /var/www/site/public/web/sites/default/files \
  && chown -R root:www-data /var/www/site/public \
  && find /var/www/site/public -type d -exec chmod 0750 {} \; \

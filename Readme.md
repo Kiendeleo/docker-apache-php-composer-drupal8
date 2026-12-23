@@ -14,7 +14,7 @@ Drupal 8 and 9 are EOL and are not built from this branch.
 
 `22.04` is retired and is no longer built.
 
-`kiendeleo/drupalcomposer:26.04` is published to Docker Hub on pushes to this branch, on a Monday 08:00 UTC schedule, and from a manual workflow run. Pull requests build `linux/amd64` and do not push.
+`kiendeleo/drupalcomposer:26.04` is published to Docker Hub for `linux/amd64` and `linux/arm64` on pushes to this branch, on a Monday 08:00 UTC schedule, and from a manual workflow run. That same image is also tagged `kiendeleo/drupalcomposer:master` and `kiendeleo/drupalcomposer:latest`. Pull requests build both architectures and do not push.
 
 ## Run
 
