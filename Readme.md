@@ -71,7 +71,7 @@ There is no configuration workaround that closes both php2shell bugs. Updating t
 - Install PHP 8.5.14 from `packages.sury.org/php` for `resolute`, instead of Ubuntu's PHP 8.5.4 packages
 - Run `apt-get upgrade` so installed OS packages move to their latest available versions
 - Pin Drupal 11.5.1, which includes the 11.5.0 release and the December 2026 core security fixes, instead of whatever Packagist returns at build time
-- Replace `drupal/core-recommended` with `drupal/core` 11.5.1, then run `composer update --with-all-dependencies` so every installed Composer package moves to the latest release Drupal 11.5.1 allows. `drupal/core-recommended` exact-pins those dependencies, so leaving it in place would keep the older lock versions. The build fails if `composer audit` reports an advisory
+- Replace `drupal/core-recommended` with `drupal/core` 11.5.1, keep Guzzle on `^8.0.1` and Symfony on `^7.4`, then run `composer update --with-all-dependencies` so every installed Composer package moves to the latest release Drupal 11.5.1 supports. `drupal/core-recommended` exact-pins those dependencies, so leaving it in place would keep the older lock versions. Drupal 11.5 ships Guzzle 8 and Symfony 7.4; an unconstrained update can otherwise install Guzzle 7 and mix in Symfony 8. The build fails if `composer audit` reports an advisory
 - Fail the image build if the PHP packages are older than `8.5.14-1+debsuryorg26.04.1+1`
 - Set `zend.assertions = -1` in the PHP drop-in, which current Drupal recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request

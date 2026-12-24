@@ -25,6 +25,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY check-php2shell.sh /usr/local/bin/check-php2shell.sh
+COPY prepare-composer-update.php /usr/local/bin/prepare-composer-update.php
 
 # PHP 8.5 from packages.sury.org builds OPcache into the SAPI packages.
 # There is no separate php8.5-opcache package for this release.
@@ -80,8 +81,11 @@ RUN printf '%s\n' \
 COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 
 # recommended-project installs drupal/core-recommended, which exact-pins core
-# dependencies. Replace that metapackage with drupal/core 11.5.1, then update
-# every installed Composer package to the latest release those constraints allow.
+# dependencies. Replace that metapackage with drupal/core 11.5.1, keep the
+# Guzzle 8 and Symfony 7.4 lines Drupal 11.5 ships, then update every installed
+# Composer package to the latest release those constraints allow.
+# An unconstrained update can install Guzzle 7 through Drush optional packages
+# and mix Symfony 8 components into this Drupal 11.5 tree.
 # composer update re-scaffolds .htaccess; the next step strips zend.assertions.
 # Nested composer.lock files under vendor/ and core test fixtures are not
 # installed packages. Remove them so image scanners see only the project lock
@@ -91,7 +95,7 @@ RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer remove drupal/core-recommended --no-update --working-dir=/var/www/site/public --no-interaction --no-progress" \
- && su -s /bin/bash www-data -c "composer require drupal/core:${DRUPAL_VERSION} --working-dir=/var/www/site/public --no-update --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "php /usr/local/bin/prepare-composer-update.php" \
  && su -s /bin/bash www-data -c "composer update --with-all-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
  && find /var/www/site/public/vendor -name 'composer.lock' -delete \
