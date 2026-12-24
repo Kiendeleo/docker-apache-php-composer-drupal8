@@ -9,7 +9,7 @@ LABEL org.opencontainers.image.title="Drupal Composer Apache" \
 ARG PHP_VERSION=8.3
 # php2shell (CVE-2026-109618, CVE-2026-109619) is fixed in USN-8948-1.
 # Ubuntu keeps the upstream number at 8.3.6 and puts the fix in the package revision.
-ARG PHP_MIN_PACKAGE=8.3.6-0ubuntu0.24.04.13
+ARG PHP_MIN_PACKAGE=8.3.6-0ubuntu0.24.04.15
 ARG DRUPAL_VERSION=10.6.24
 
 ENV DEBIAN_FRONTEND=noninteractive \
