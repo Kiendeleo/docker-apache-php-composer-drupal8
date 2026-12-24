@@ -2,14 +2,14 @@ ARG UBUNTU_VERSION=24.04
 FROM ubuntu:${UBUNTU_VERSION}
 
 LABEL org.opencontainers.image.title="Drupal Composer Apache" \
-      org.opencontainers.image.description="Ubuntu 24.04, PHP 8.3, Drupal 10.6.24 recommended-project" \
+      org.opencontainers.image.description="Ubuntu 24.04, PHP 8.4.29 from packages.sury.org, Drupal 10.6.24" \
       org.opencontainers.image.source="https://github.com/Kiendeleo/docker-apache-php-composer-drupal8" \
       org.opencontainers.image.authors="Kiendeleo <kiendeleo.com>"
 
-ARG PHP_VERSION=8.3
-# php2shell (CVE-2026-109618, CVE-2026-109619) is fixed in USN-8948-1.
-# Ubuntu keeps the upstream number at 8.3.6 and puts the fix in the package revision.
-ARG PHP_MIN_PACKAGE=8.3.6-0ubuntu0.24.04.15
+# Drupal 10.6 supports PHP 8.4 and does not support PHP 8.5.
+# Ubuntu 24.04 ships PHP 8.3, so PHP 8.4 comes from packages.sury.org.
+ARG PHP_VERSION=8.4
+ARG PHP_MIN_PACKAGE=8.4.29-1+debsuryorg24.04.1+1
 ARG DRUPAL_VERSION=10.6.24
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -26,12 +26,22 @@ ENV DEBIAN_FRONTEND=noninteractive \
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY check-php2shell.sh /usr/local/bin/check-php2shell.sh
 
+# apt-get upgrade brings Ubuntu packages to their latest versions.
+# packages.sury.org/php for noble supplies PHP 8.4, including php8.4-opcache
+# as its own package. The floor rejects a stale PHP 8.4 build.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
-      apache2 \
       ca-certificates \
       curl \
+ && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
+ && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
+ && rm -f /tmp/debsuryorg-archive-keyring.deb \
+ && printf '%s\n' 'deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ noble main' \
+      > /etc/apt/sources.list.d/php.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      apache2 \
       libapache2-mod-php${PHP_VERSION} \
       php${PHP_VERSION} \
       php${PHP_VERSION}-cli \
@@ -70,11 +80,10 @@ RUN printf '%s\n' \
 
 COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 
-# Drupal 10.6.24 already locks symfony/mime 6.4.53 (CVE-2026-45070).
-# The recommended-project lock still has twig/twig 3.31.1 and guzzlehttp/guzzle 7.19.0.
-# Both sit inside drupal/core's constraints (^3.28.0 and ^7.5) and below the fixes:
-# twig 3.32.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288)
-# and guzzle 7.19.1 (GHSA-jxpx-53gf-mvvw).
+# drupal/core-recommended exact-pins core dependencies, so a later
+# composer update cannot move them. Replace it with drupal/core at
+# DRUPAL_VERSION, then update every installed package within Drupal
+# 10.6.24's constraints.
 # CVE-2026-15917 (PKSA-jny8-frgs-hf8q, SA-CORE-2026-011) affects Drupal 11.2+.
 # Packagist records >=11.4.0,<11.4.4|<11.3.14, so the unbound <11.3.14 range
 # also matches 10.6.24. There is no newer Drupal 10 release. Ignore that one
@@ -86,7 +95,9 @@ RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
- && su -s /bin/bash www-data -c "composer require twig/twig:^3.32.1 guzzlehttp/guzzle:^7.19.1 --working-dir=/var/www/site/public --update-with-dependencies --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "composer remove drupal/core-recommended --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
+ && su -s /bin/bash www-data -c "composer require drupal/core:${DRUPAL_VERSION} --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
+ && su -s /bin/bash www-data -c "composer update --with-all-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json audit.ignore '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
  && find /var/www/site/public/vendor -name 'composer.lock' -delete \

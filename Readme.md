@@ -1,14 +1,14 @@
 # Drupal Composer (Ubuntu 24.04 / Drupal 10)
 
-Ubuntu 24.04 LTS image with Apache, PHP 8.3, Composer 2, and a pinned Drupal 10 recommended-project install.
+Ubuntu 24.04 LTS image with Apache, PHP 8.4 from `packages.sury.org/php`, Composer 2, and a pinned Drupal 10.6.24 install. Composer packages are updated to the latest versions Drupal 10.6.24 allows.
 
-Drupal 8 and 9 are EOL and are not built from this branch.
+Drupal 8 and 9 are EOL and are not built from this branch. Drupal 10.6 supports PHP 8.4 and does not support PHP 8.5.
 
 ## Tags
 
 | Branch / tag | Ubuntu | PHP | Drupal |
 |---|---|---|---|
-| `24.04` | 24.04 LTS | 8.3 | 10.6.24 |
+| `24.04` | 24.04 LTS | 8.4 | 10.6.24 |
 | `26.04` | 26.04 LTS | 8.5 | 11.5.1 |
 | `22.04` | retired | | |
 
@@ -47,7 +47,7 @@ Compose already persists uploaded files and MariaDB data.
 Useful bind mounts if you run the image directly:
 
 - Site files: `/var/www/site/public/web/sites/default/files`
-- PHP config: `/etc/php/8.3/`
+- PHP config: `/etc/php/8.4/`
 - Apache vhost: `/etc/apache2/sites-enabled/`
 
 ## Logs
@@ -58,21 +58,23 @@ The healthcheck requests `/healthz.txt`, then `/` if that file is missing. A vol
 
 Drupal's own watchdog messages still go to the database unless the site enables the core Syslog module.
 
-## php2shell
+## PHP 8.4
 
-Apache `mod_php` is the highest-risk SAPI for php2shell (CVE-2026-109618 and CVE-2026-109619). Ubuntu 24.04 backports the fix and `php -v` still prints 8.3.6. The package revision is what matters.
+Ubuntu 24.04 ships PHP 8.3. This image installs PHP 8.4 from Ondřej Surý's `packages.sury.org/php` repository for `noble`, currently 8.4.29. Apache loads `mod_php` for PHP 8.4. `php8.4-opcache` is a separate package on that repository and is installed with the other Drupal extensions.
 
-php2shell is fixed in `8.3.6-0ubuntu0.24.04.13` ([USN-8948-1](https://ubuntu.com/security/notices/USN-8948-1)). The build floor is the newer noble-security package `8.3.6-0ubuntu0.24.04.15` ([USN-9888-1](https://ubuntu.com/security/notices/USN-9888-1), published 2026-12-21). The build refuses to finish unless `libapache2-mod-php8.3` and `php8.3-common` are at least `8.3.6-0ubuntu0.24.04.15`. Rebuild and recreate the container after pulling this change. A container that is already running keeps the old PHP until it is replaced.
+The build refuses to finish unless `libapache2-mod-php8.4` and `php8.4-common` are at least `8.4.29-1+debsuryorg24.04.1+1`. Rebuild and recreate the container after pulling this change. A container that is already running keeps the old PHP until it is replaced.
 
-There is no configuration workaround that closes both bugs. Updating the packages is the fix.
+Apache `mod_php` is the highest-risk SAPI for php2shell (CVE-2026-109618 and CVE-2026-109619). PHP 8.4.29 is past that fix. There is no configuration workaround that closes both bugs. Updating the packages is the fix.
 
 ## What this branch changed
 
 - Publish `kiendeleo/drupalcomposer:24.04` for both `linux/amd64` and `linux/arm64`. Pull requests build both architectures and do not push.
+- Install PHP 8.4 from `packages.sury.org/php` for `noble`, with a floor of `8.4.29-1+debsuryorg24.04.1+1`
+- Run `apt-get upgrade` so Ubuntu packages move to their latest versions
 - Pinned Drupal 10.6.24, the final Drupal 10 security release (SA-CORE-2026-020), instead of whatever Packagist returns at build time
-- Require `twig/twig` ^3.32.1 and `guzzlehttp/guzzle` ^7.19.1 after install. Drupal 10.6.24 already locks `symfony/mime` 6.4.53 (CVE-2026-45070). Its lock still has Twig 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, CVE-2026-156288) and Guzzle 7.19.0 (GHSA-jxpx-53gf-mvvw). The build fails if `composer audit` still reports an advisory. `PKSA-jny8-frgs-hf8q` / `CVE-2026-15917` is ignored: [SA-CORE-2026-011](https://www.drupal.org/sa-core-2026-011) affects Drupal 11.2 and newer, and 10.6.24 is the final Drupal 10 release. Packagist's `<11.3.14` range still matches 10.6.24
+- Replace `drupal/core-recommended` with `drupal/core` 10.6.24 and run `composer update --with-all-dependencies`, so every installed Composer package moves to the latest version Drupal 10.6.24 allows. The build fails if `composer audit` still reports an advisory. `PKSA-jny8-frgs-hf8q` / `CVE-2026-15917` is ignored: [SA-CORE-2026-011](https://www.drupal.org/sa-core-2026-011) affects Drupal 11.2 and newer, and 10.6.24 is the final Drupal 10 release. Packagist's `<11.3.14` range still matches 10.6.24
 - Remove `composer.lock` files under `vendor/` and Drupal core test fixtures after audit. The project lock at `/var/www/site/public/composer.lock` stays, so scanners do not treat unused fixtures as installed applications
-- Fail the image build if the Ubuntu PHP packages are older than `8.3.6-0ubuntu0.24.04.15`. php2shell itself is fixed in `8.3.6-0ubuntu0.24.04.13` (USN-8948-1); the floor is the newer noble-security package
+- Fail the image build if the PHP 8.4 packages are older than `8.4.29-1+debsuryorg24.04.1+1`
 - Set `zend.assertions = -1` in the PHP drop-in, which Drupal 10.6.24 recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request
 - Send Apache and PHP error logs to stderr, and the access log to stdout, so `docker logs` shows them
