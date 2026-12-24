@@ -62,7 +62,7 @@ Drupal's own watchdog messages still go to the database unless the site enables 
 
 Apache `mod_php` is the highest-risk SAPI for php2shell (CVE-2026-109618 and CVE-2026-109619). Ubuntu 26.04 backports the fix and `php -v` still prints 8.5.4. The package revision is what matters.
 
-The build refuses to finish unless `libapache2-mod-php8.5` and `php8.5-common` are at least `8.5.4-0ubuntu1.5` ([USN-8948-1](https://ubuntu.com/security/notices/USN-8948-1)). Rebuild and recreate the container after pulling this change. A container that is already running keeps the old PHP until it is replaced.
+php2shell is fixed in `8.5.4-0ubuntu1.5` ([USN-8948-1](https://ubuntu.com/security/notices/USN-8948-1)). The build floor is the newer resolute-security package `8.5.4-0ubuntu1.9`, published 2026-12-21 ([USN-9888-1](https://ubuntu.com/security/notices/USN-9888-1)). The build refuses to finish unless `libapache2-mod-php8.5` and `php8.5-common` are at least `8.5.4-0ubuntu1.9`. Rebuild and recreate the container after pulling this change. A container that is already running keeps the old PHP until it is replaced.
 
 There is no configuration workaround that closes both bugs. Updating the packages is the fix.
 
@@ -70,7 +70,7 @@ There is no configuration workaround that closes both bugs. Updating the package
 
 - Pinned Drupal 11.5.1, which includes the 11.5.0 release and the December 2026 core security fixes, instead of whatever Packagist returns at build time
 - Update `guzzlehttp/guzzle`, `twig/twig`, and `twig/html-extra` after install. Drupal 11.5.1's lock already pins patched `symfony/mime` 7.4.27, and the same update keeps a later 7.4 patch when `drupal/core-recommended` allows it (`~v7.4.27`). The lock still has `guzzlehttp/guzzle` 8.8.0 (GHSA-jxpx-53gf-mvvw) and `twig/twig` 3.31.1 (CVE-2026-156285, CVE-2026-156286, CVE-2026-156287, and CVE-2026-156288). Core allows `^8.0.1` and `^3.31.1`. The build fails if `composer audit` still reports an advisory
-- Fail the image build if the Ubuntu PHP packages are older than the php2shell fix
+- Fail the image build if the Ubuntu PHP packages are older than `8.5.4-0ubuntu1.9`
 - Set `zend.assertions = -1` in the PHP drop-in, which current Drupal recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request
 - Send Apache and PHP error logs to stderr, and the access log to stdout, so `docker logs` shows them
