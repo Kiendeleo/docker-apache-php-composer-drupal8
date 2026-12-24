@@ -2,14 +2,14 @@ ARG UBUNTU_VERSION=26.04
 FROM ubuntu:${UBUNTU_VERSION}
 
 LABEL org.opencontainers.image.title="Drupal Composer Apache" \
-      org.opencontainers.image.description="Ubuntu 26.04, PHP 8.5, Drupal 11.5 recommended-project" \
+      org.opencontainers.image.description="Ubuntu 26.04, PHP 8.5.14 from packages.sury.org, Drupal 11.5.1" \
       org.opencontainers.image.source="https://github.com/Kiendeleo/docker-apache-php-composer-drupal8" \
       org.opencontainers.image.authors="Kiendeleo <kiendeleo.com>"
 
 ARG PHP_VERSION=8.5
-# php2shell (CVE-2026-109618, CVE-2026-109619) is fixed in USN-8948-1.
-# Ubuntu keeps the upstream number at 8.5.4 and puts the fix in the package revision.
-ARG PHP_MIN_PACKAGE=8.5.4-0ubuntu1.5
+# Drupal 11.5 supports PHP 8.5. PHP 8.6 is not officially supported on 11.5.
+# Install PHP 8.5.14 from Ondřej Surý's packages.sury.org/php repository for resolute.
+ARG PHP_MIN_PACKAGE=8.5.14-1+debsuryorg26.04.1+1
 ARG DRUPAL_VERSION=11.5.1
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -25,9 +25,18 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY check-php2shell.sh /usr/local/bin/check-php2shell.sh
+COPY prepare-composer-update.php /usr/local/bin/prepare-composer-update.php
 
-# php8.5-opcache is not a separate package on Ubuntu 26.04; OPcache ships in php8.5-common.
+# PHP 8.5 from packages.sury.org builds OPcache into the SAPI packages.
+# There is no separate php8.5-opcache package for this release.
 RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
+ && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
+ && rm -f /tmp/debsuryorg-archive-keyring.deb \
+ && printf '%s\n' 'deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ resolute main' \
+      > /etc/apt/sources.list.d/php-sury.list \
+ && apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       apache2 \
@@ -71,12 +80,12 @@ RUN printf '%s\n' \
 
 COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 
-# Drupal 11.5.1's lock already pins symfony/mime 7.4.27 (CVE-2026-45070 and the
-# December 2026 mime advisories). It still pins guzzlehttp/guzzle 8.8.0
-# (GHSA-jxpx-53gf-mvvw) and twig/twig 3.31.1 (CVE-2026-156285, CVE-2026-156286,
-# CVE-2026-156287, CVE-2026-156288). core allows guzzle ^8.0.1 and twig ^3.31.1,
-# so these updates stay inside that range. The mime update keeps a later 7.4
-# patch when core-recommended's ~v7.4.27 floor allows it.
+# recommended-project installs drupal/core-recommended, which exact-pins core
+# dependencies. Replace that metapackage with drupal/core 11.5.1, keep the
+# Guzzle 8 and Symfony 7.4 lines Drupal 11.5 ships, then update every installed
+# Composer package to the latest release those constraints allow.
+# An unconstrained update can install Guzzle 7 through Drush optional packages
+# and mix Symfony 8 components into this Drupal 11.5 tree.
 # composer update re-scaffolds .htaccess; the next step strips zend.assertions.
 # Nested composer.lock files under vendor/ and core test fixtures are not
 # installed packages. Remove them so image scanners see only the project lock
@@ -85,7 +94,9 @@ RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
- && su -s /bin/bash www-data -c "composer update guzzlehttp/guzzle twig/twig twig/html-extra symfony/mime --with-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "composer remove drupal/core-recommended --no-update --working-dir=/var/www/site/public --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "php /usr/local/bin/prepare-composer-update.php" \
+ && su -s /bin/bash www-data -c "composer update --with-all-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
  && find /var/www/site/public/vendor -name 'composer.lock' -delete \
  && find /var/www/site/public/web/core -path '*/tests/*' -name 'composer.lock' -delete \
