@@ -87,7 +87,8 @@ COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 # CVE-2026-15917 (PKSA-jny8-frgs-hf8q, SA-CORE-2026-011) affects Drupal 11.2+.
 # Packagist records >=11.4.0,<11.4.4|<11.3.14, so the unbound <11.3.14 range
 # also matches 10.6.24. There is no newer Drupal 10 release. Ignore that one
-# advisory and keep composer audit enabled for everything else.
+# advisory before composer update, otherwise Composer refuses to keep 10.6.24.
+# Keep composer audit enabled for everything else.
 # Nested composer.lock files under vendor/ and core test fixtures are not the
 # installed project. The project lock at /var/www/site/public/composer.lock stays.
 # composer require re-scaffolds .htaccess; the next step strips zend.assertions.
@@ -95,10 +96,11 @@ RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
+ && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json audit.ignore '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
+ && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json policy.advisories.ignore-id '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
  && su -s /bin/bash www-data -c "composer remove drupal/core-recommended --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
  && su -s /bin/bash www-data -c "composer require drupal/core:${DRUPAL_VERSION} --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
  && su -s /bin/bash www-data -c "composer update --with-all-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
- && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json audit.ignore '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
  && find /var/www/site/public/vendor -name 'composer.lock' -delete \
  && find /var/www/site/public/web/core -path '*/tests/*' -name 'composer.lock' -delete \
