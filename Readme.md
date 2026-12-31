@@ -62,7 +62,7 @@ Drupal's own watchdog messages still go to the database unless the site enables 
 
 The image installs PHP 8.5 from Ondřej Surý's `packages.sury.org/php` repository for `resolute`, using `debsuryorg-archive-keyring.deb` and `/usr/share/keyrings/debsuryorg-archive-keyring.gpg`. Ubuntu 26.04 currently ships PHP 8.5.4. Drupal 11.5 officially supports PHP 8.5, and 8.5.14 is the current upstream 8.5 release.
 
-Apache `mod_php` is the highest-risk SAPI for php2shell (CVE-2026-109618 and CVE-2026-109619). Those issues were fixed in Ubuntu's `8.5.4-0ubuntu1.5` packages ([USN-8948-1](https://ubuntu.com/security/notices/USN-8948-1)) and are included in upstream PHP 8.5.14. The build refuses to finish unless `libapache2-mod-php8.5` and `php8.5-common` are at least `8.5.14-1+debsuryorg26.04.1+1`. Rebuild and recreate the container after pulling this change. A container that is already running keeps the old PHP until it is replaced.
+Apache `mod_php` is the highest-risk SAPI for php2shell (CVE-2026-109618 and CVE-2026-109619). Those issues were fixed in Ubuntu's `8.5.4-0ubuntu1.5` packages ([USN-8948-1](https://ubuntu.com/security/notices/USN-8948-1)) and are included in upstream PHP 8.5.14. The build refuses to finish unless `libapache2-mod-php8.5` and `php8.5-common` are at least `8.5.14-2+debsuryorg26.04.1+1`. Rebuild and recreate the container after pulling this change. A container that is already running keeps the old PHP until it is replaced.
 
 There is no configuration workaround that closes both php2shell bugs. Updating the packages is the fix.
 
@@ -72,7 +72,7 @@ There is no configuration workaround that closes both php2shell bugs. Updating t
 - Run `apt-get upgrade` so installed OS packages move to their latest available versions
 - Pin Drupal 11.5.1, which includes the 11.5.0 release and the December 2026 core security fixes, instead of whatever Packagist returns at build time
 - Replace `drupal/core-recommended` with `drupal/core` 11.5.1, keep Guzzle on `^8.0.1` and Symfony on `^7.4`, then run `composer update --with-all-dependencies` so every installed Composer package moves to the latest release Drupal 11.5.1 supports. `drupal/core-recommended` exact-pins those dependencies, so leaving it in place would keep the older lock versions. Drupal 11.5 ships Guzzle 8 and Symfony 7.4; an unconstrained update can otherwise install Guzzle 7 and mix in Symfony 8. The build fails if `composer audit` reports an advisory
-- Fail the image build if the PHP packages are older than `8.5.14-1+debsuryorg26.04.1+1`
+- Fail the image build if the PHP packages are older than `8.5.14-2+debsuryorg26.04.1+1`
 - Set `zend.assertions = -1` in the PHP drop-in, which current Drupal recommends for production and which cannot be set from `.htaccess`
 - Allow Drupal's `.htaccess` to use `Require`, `Options`, and `DirectoryIndex`. `AllowOverride FileInfo` alone makes Apache return 500 for every request
 - Send Apache and PHP error logs to stderr, and the access log to stdout, so `docker logs` shows them
