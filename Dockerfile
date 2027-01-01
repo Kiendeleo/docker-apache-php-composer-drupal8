@@ -9,7 +9,7 @@ LABEL org.opencontainers.image.title="Drupal Composer Apache" \
 ARG PHP_VERSION=8.5
 # Drupal 11.5 supports PHP 8.5. PHP 8.6 is not officially supported on 11.5.
 # Install PHP 8.5.14 from Ondřej Surý's packages.sury.org/php repository for resolute.
-ARG PHP_MIN_PACKAGE=8.5.14-1+debsuryorg26.04.1+1
+ARG PHP_MIN_PACKAGE=8.5.14-2+debsuryorg26.04.1+1
 ARG DRUPAL_VERSION=11.5.1
 
 ENV DEBIAN_FRONTEND=noninteractive \
