@@ -6,10 +6,10 @@ LABEL org.opencontainers.image.title="Drupal Composer Apache" \
       org.opencontainers.image.source="https://github.com/Kiendeleo/docker-apache-php-composer-drupal8" \
       org.opencontainers.image.authors="Kiendeleo <kiendeleo.com>"
 
-# Drupal 10.6 supports PHP 8.4 and does not support PHP 8.5.
+# Drupal 10.6 supports PHP 8.4 and does not support PHP 8.5 or 8.6.
 # Ubuntu 24.04 ships PHP 8.3, so PHP 8.4 comes from packages.sury.org.
 ARG PHP_VERSION=8.4
-ARG PHP_MIN_PACKAGE=8.4.29-1+debsuryorg24.04.1+1
+ARG PHP_MIN_PACKAGE=8.4.29-2+debsuryorg24.04.1+1
 ARG DRUPAL_VERSION=10.6.24
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -88,6 +88,13 @@ COPY apache-config.conf /etc/apache2/sites-enabled/000-default.conf
 # Packagist records >=11.4.0,<11.4.4|<11.3.14, so the unbound <11.3.14 range
 # also matches 10.6.24. There is no newer Drupal 10 release. Ignore that one
 # advisory before composer update, otherwise Composer refuses to keep 10.6.24.
+# egulias/email-validator 4.0.5, 4.0.6, and 4.0.7 fix PKSA-drj8-zmg7-q2hs,
+# PKSA-q5t3-8g8c-p7t9, and PKSA-vkg8-98zx-4wms, but they require
+# doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so those
+# releases cannot be installed. 4.0.4 is the newest release that still allows
+# doctrine/lexer ^2. Pin it so composer update --with-all-dependencies can
+# solve, and ignore those three advisories because no Drupal 10.6-compatible
+# patched release exists. Do not move Drupal 10 to doctrine/lexer 3.
 # Keep composer audit enabled for everything else.
 # Nested composer.lock files under vendor/ and core test fixtures are not the
 # installed project. The project lock at /var/www/site/public/composer.lock stays.
@@ -96,10 +103,11 @@ RUN mkdir -p /var/www/site/public /var/www/.composer /var/www/.cache \
  && chown -R www-data:www-data /var/www/site /var/www/.composer /var/www/.cache \
  && su -s /bin/bash www-data -c "composer create-project drupal/recommended-project:${DRUPAL_VERSION} /var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer require drush/drush --working-dir=/var/www/site/public --no-interaction --no-progress" \
- && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json audit.ignore '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
- && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json policy.advisories.ignore-id '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\"}'" \
+ && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json audit.ignore '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\",\"PKSA-drj8-zmg7-q2hs\":\"egulias/email-validator 4.0.5+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"PKSA-q5t3-8g8c-p7t9\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"PKSA-vkg8-98zx-4wms\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"GHSA-9h5m-6mj8-8r36\":\"egulias/email-validator 4.0.5+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"GHSA-gqww-hx7q-rvqm\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"GHSA-8fc8-4g95-gg3h\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\"}'" \
+ && su -s /bin/bash www-data -c "composer config --working-dir=/var/www/site/public --no-interaction --json policy.advisories.ignore-id '{\"PKSA-jny8-frgs-hf8q\":\"CVE-2026-15917 (SA-CORE-2026-011) affects Drupal 11.2 and newer, not Drupal 10. 10.6.24 is the final Drupal 10 release. The Packagist range <11.3.14 still matches it.\",\"CVE-2026-15917\":\"Same advisory as PKSA-jny8-frgs-hf8q.\",\"PKSA-drj8-zmg7-q2hs\":\"egulias/email-validator 4.0.5+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"PKSA-q5t3-8g8c-p7t9\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"PKSA-vkg8-98zx-4wms\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"GHSA-9h5m-6mj8-8r36\":\"egulias/email-validator 4.0.5+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"GHSA-gqww-hx7q-rvqm\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\",\"GHSA-8fc8-4g95-gg3h\":\"egulias/email-validator 4.0.6+ fixes this advisory but requires doctrine/lexer ^3.0.3. Drupal 10.6.24 requires doctrine/lexer ^2, so 4.0.4 is the newest compatible release.\"}'" \
  && su -s /bin/bash www-data -c "composer remove drupal/core-recommended --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
  && su -s /bin/bash www-data -c "composer require drupal/core:${DRUPAL_VERSION} --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
+ && su -s /bin/bash www-data -c "composer require egulias/email-validator:4.0.4 --working-dir=/var/www/site/public --no-interaction --no-progress --no-update" \
  && su -s /bin/bash www-data -c "composer update --with-all-dependencies --working-dir=/var/www/site/public --no-interaction --no-progress" \
  && su -s /bin/bash www-data -c "composer audit --no-interaction --working-dir=/var/www/site/public" \
  && find /var/www/site/public/vendor -name 'composer.lock' -delete \
